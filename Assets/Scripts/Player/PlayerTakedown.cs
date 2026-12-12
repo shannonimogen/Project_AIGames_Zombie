@@ -11,13 +11,15 @@ public class PlayerTakedown : MonoBehaviour
     public float takedownRange = 1.2f;
     public float behindAngle = 60f;
     public float positionOffset = 0.65f;
-    public float takedownDuration = 3f;
+    public float animationTimeout = 30f;
 
     [Header("Animation Settings")]
     public float playerAnimationSpeed = 1f;
     public float zombieAnimationSpeed = 1f;
 
     [Header("Debug")]
+    [Range(0f, 1f)] public float playerProgress;
+    [Range(0f, 1f)] public float zombieProgress;
     public bool canTakedown;
     public bool isPerformingTakedown;
     public ZombieAI currentTarget;
@@ -25,18 +27,38 @@ public class PlayerTakedown : MonoBehaviour
     private PlayerMovement movement;
     private CharacterController controller;
     private Animator animator;
+    private PlayerWeaponGrip weaponGrip;
 
     void Awake()
     {
         movement = GetComponent<PlayerMovement>();
         controller = GetComponent<CharacterController>();
         animator = GetComponentInChildren<Animator>();
+        weaponGrip = GetComponent<PlayerWeaponGrip>();
     }
 
     void Update()
     {
         if (isPerformingTakedown)
             return;
+
+        // Disable takedown while armed.
+        if (weaponGrip != null && weaponGrip.IsEquipped)
+        {
+            currentTarget = null;
+            canTakedown = false;
+            return;
+        }
+
+        // Give Q priority when Q and E are pressed together.
+        if (weaponGrip != null &&
+            Keyboard.current != null &&
+            Keyboard.current.qKey.wasPressedThisFrame)
+        {
+            currentTarget = null;
+            canTakedown = false;
+            return;
+        }
 
         currentTarget = FindTarget();
         canTakedown = currentTarget != null;
@@ -183,48 +205,83 @@ public class PlayerTakedown : MonoBehaviour
 
         // Store original animation speeds
         float originalPlayerSpeed = animator.speed;
-        float originalZombieSpeed = zombieAnimator.speed;
 
         animator.applyRootMotion = false;
         zombieAnimator.applyRootMotion = false;
 
-        animator.speed = playerAnimationSpeed;
-        zombieAnimator.speed = zombieAnimationSpeed;
+        animator.speed = Mathf.Max(0.01f, playerAnimationSpeed);
+        zombieAnimator.speed = Mathf.Max(0.01f, zombieAnimationSpeed);
 
         // Play both animations
-        animator.Play(playerState, 0, 0f);
-        zombieAnimator.Play(zombieState, 0, 0f);
-
-        yield return new WaitForSeconds(
-            takedownDuration
+        animator.CrossFadeInFixedTime(
+        playerState, 0.12f, 0, 0f
         );
 
-        // Keep zombie in final pose
-        zombieAnimator.Play(zombieState, 0, 1f);
-        zombieAnimator.Update(0f);
-        zombieAnimator.speed = 0f;
+        zombieAnimator.CrossFadeInFixedTime(
+            zombieState, 0.12f, 0, 0f
+        );
 
+        playerProgress = zombieProgress = 0f;
+        float elapsed = 0f;
+        while (elapsed < animationTimeout)
+        {
+            playerProgress = ReadProgress(animator, playerState, playerProgress);
+            zombieProgress = ReadProgress(zombieAnimator, zombieState, zombieProgress);
+            if (zombieProgress >= 1f && zombieAnimator.speed != 0f)
+            {
+                zombieAnimator.Play(zombieState, 0, 0.99999f);
+                zombieAnimator.Update(0f);
+                zombieAnimator.speed = 0f;
+            }
+            if (playerProgress >= 1f && zombieProgress >= 1f)
+                break;
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+        if (playerProgress < 1f || zombieProgress < 1f)
+            Debug.LogWarning("Takedown animation timed out. Check state transitions and clip settings.");
+
+        // Stealth kill: retain the victim pose, never play combat Death.
+        zombieAnimator.speed = 0f;
         zombieAnimator.SetBool("IsDead", true);
 
         // Restore player
         animator.speed = originalPlayerSpeed;
 
-        animator.Play(
-            "Base Layer.Locomotion",
-            0,
-            0f
-        );
+        animator.CrossFadeInFixedTime(
+        "Base Layer.Locomotion",
+         0.15f,
+         0, 0f
+         );
 
         controller.enabled = true;
         movement.enabled = true;
 
         currentTarget = null;
         isPerformingTakedown = false;
+
+    }
+
+    static float ReadProgress(Animator target, int state, float previous)
+    {
+        AnimatorStateInfo info = target.GetCurrentAnimatorStateInfo(0);
+        if (info.fullPathHash == state)
+            return Mathf.Max(previous, Mathf.Clamp01(info.normalizedTime));
+        if (target.IsInTransition(0))
+        {
+            info = target.GetNextAnimatorStateInfo(0);
+            if (info.fullPathHash == state)
+                return Mathf.Max(previous, Mathf.Clamp01(info.normalizedTime));
+        }
+        return previous;
     }
 
     // Temporary interaction prompt
     void OnGUI()
     {
+        if (weaponGrip != null && weaponGrip.IsEquipped)
+            return;
+
         if (!canTakedown ||
             isPerformingTakedown ||
             currentTarget == null ||

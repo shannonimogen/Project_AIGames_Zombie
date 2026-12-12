@@ -16,7 +16,7 @@ public class PlayerMovement : MonoBehaviour
     public float jumpAnimationOffset = 0f;
 
     [Header("Stealth Settings")]
-    public float crouchSpeed = 1f;
+    public float crouchSpeed = 1.5f;
 
     private CharacterController controller;
     private Animator animator;

@@ -427,7 +427,7 @@ public class ZombieAI : MonoBehaviour
         animator.SetFloat(
             "Speed",
             animationSpeed,
-            0.15f,
+            0.25f,
             Time.deltaTime
         );
     }
