@@ -10,6 +10,10 @@ public class ZombieAttack : MonoBehaviour
     public float attackCooldown = 1.5f;
     public float rotationSpeed = 10f;
 
+    [Header("Line of Sight")]
+    public float eyeHeight = 1.5f;
+    public LayerMask obstacleMask;
+
     [Header("Attack Timing")]
     [Range(0f, 1f)]
     public float hitTime = 0.4f;
@@ -180,7 +184,8 @@ public class ZombieAttack : MonoBehaviour
             {
                 damageApplied = true;
 
-                if (distanceToPlayer <= attackRange)
+                if (distanceToPlayer <= attackRange &&
+                    HasLineOfSightToPlayer())
                 {
                     playerHealth.TakeDamage(
                         attackDamage
@@ -198,6 +203,22 @@ public class ZombieAttack : MonoBehaviour
         // Prevent animation lock.
         if (attackTimer > 5f)
             FinishAttack();
+    }
+
+    bool HasLineOfSightToPlayer()
+    {
+        if (obstacleMask.value == 0)
+            return true;
+
+        Vector3 start = transform.position + Vector3.up * eyeHeight;
+        Vector3 target = playerHealth.transform.position + Vector3.up * eyeHeight;
+
+        return !Physics.Linecast(
+            start,
+            target,
+            obstacleMask,
+            QueryTriggerInteraction.Ignore
+        );
     }
 
     void FinishAttack()

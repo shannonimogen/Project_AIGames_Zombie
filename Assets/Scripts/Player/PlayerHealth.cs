@@ -6,10 +6,15 @@ public class PlayerHealth : MonoBehaviour
     [Header("Health Settings")]
     public float maxHealth = 100f;
 
+    [Header("Death Animation")]
+    public string deathStateName = "Death";
+    public float deathTransitionDuration = 0.15f;
+
     [Header("Debug")]
     public float currentHealth;
     public bool isDead;
 
+    private Animator animator;
     private PlayerMovement movement;
     private PlayerCombat combat;
     private PlayerTakedown takedown;
@@ -20,6 +25,7 @@ public class PlayerHealth : MonoBehaviour
         currentHealth = maxHealth;
         isDead = false;
 
+        animator = GetComponent<Animator>();
         movement = GetComponent<PlayerMovement>();
         combat = GetComponent<PlayerCombat>();
         takedown = GetComponent<PlayerTakedown>();
@@ -72,6 +78,11 @@ public class PlayerHealth : MonoBehaviour
 
         if (weaponGrip != null)
             weaponGrip.enabled = false;
+
+        if (animator != null && !string.IsNullOrEmpty(deathStateName))
+        {
+            animator.CrossFadeInFixedTime(deathStateName, deathTransitionDuration);
+        }
 
         Debug.Log("Player Died!");
     }

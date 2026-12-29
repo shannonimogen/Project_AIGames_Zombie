@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
@@ -15,6 +14,7 @@ public class ZombieHealth : MonoBehaviour
 
     private Animator animator;
     private ZombieAI zombieAI;
+    private ZombieAttack zombieAttack;
     private NavMeshAgent agent;
     private Coroutine hitRoutine;
 
@@ -30,6 +30,7 @@ public class ZombieHealth : MonoBehaviour
     {
         animator = GetComponentInChildren<Animator>();
         zombieAI = GetComponent<ZombieAI>();
+        zombieAttack = GetComponent<ZombieAttack>();
         agent = GetComponent<NavMeshAgent>();
 
         currentHealth = maxHealth;
@@ -56,8 +57,12 @@ public class ZombieHealth : MonoBehaviour
         if (IsDead || damage <= 0f)
             return;
 
-        // Ignore zombies undergoing stealth takedown.
-        if (!zombieAI.enabled && !isHit)
+        bool isAttacking =
+            zombieAttack != null && zombieAttack.isAttacking;
+
+        // Ignore zombies undergoing stealth takedown,
+        // but allow damage while the zombie is attacking.
+        if (!zombieAI.enabled && !isHit && !isAttacking)
             return;
 
         currentHealth = Mathf.Max(
